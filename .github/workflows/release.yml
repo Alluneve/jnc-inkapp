@@ -3,7 +3,10 @@ name: Release InkApp
 on:
   push:
     tags:
-      - 'v*'
+      - '**'
+
+    paths-ignore:
+      - ".github/**"
 
 permissions:
   contents: write
