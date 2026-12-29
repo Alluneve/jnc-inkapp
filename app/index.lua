@@ -191,7 +191,7 @@ local BTN_Y = H - BTN_H - 8   -- nav bar is the bottom-most element
 -- C/UI/F group constants, v0.3.7 state and helpers: the main chunk is
 -- near Lua's 200-local limit, so new names live in these tables.
 local C = {
-  VERSION = '0.5.0',  -- single source; manifest.json must match
+  VERSION = '0.6.2',  -- single source; manifest.json must match
   AVAIL_TTL = 4 * 3600,  -- availability count cache lifetime (sec)
   POPUP_PAD = 24,     -- roomier popup padding (was 16)
   DESC_LINES = 5,     -- fixed description reserve, in small lines
@@ -4940,8 +4940,7 @@ local function settings_layout()
   -- About footer, anchored above the nav bar
   local footer_texts = {
     'Version ' .. C.VERSION,
-    'Developed by jpazer',
-    'Built in conjunction with Muse (Meta AI)',
+    'Developed by jpazer, Alluneve'
   }
   local footer = {}
   local fy = BTN_Y - 18 - #footer_texts * (lh + 6)
