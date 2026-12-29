@@ -4,7 +4,11 @@ local Config = {}
 Config.SIDE = 24           -- side margin, home-screen breathing room
 Config.BTN_H = 76
 Config.C = {
-  VERSION = '0.6.3',  -- single source; manifest.json must match
+  VERSION = '0.6.4',  -- single source; manifest.json must match
+  CACHE_MAX_BYTES = 128 * 1024 * 1024, -- L2 ceiling; firmware quota still applies
+  CACHE_MAX_BODY = 128 * 1024,         -- one complete JSON response
+  CACHE_RAM_BYTES = 64 * 1024,         -- one small raw response, never decoded tables
+  CACHE_MAX_ENTRIES = 239,             -- 2 files/entry; room for config/history/index
   AVAIL_TTL = 4 * 3600,  -- availability count cache lifetime (sec)
   POPUP_PAD = 24,     -- roomier popup padding (was 16)
   DESC_LINES = 5,     -- fixed description reserve, in small lines
@@ -38,9 +42,8 @@ Config.C = {
   CONTENT_GAP = 8,    -- content-to-pagination gap = gap below it
   FLASH_MS = 1000,    -- pressed-state highlight clears after ~1s
 }
-Config.API = 'https://labs.j-novel.club/app/v2'
-Config.EMBED = 'https://labs.j-novel.club/embed/v2'
-Config.UA = 'Mozilla/5.0 (Xteink J-Novel Club mini app)'
+Config.UA = 'JNC-InkApp/' .. Config.C.VERSION
+  .. ' (Xteink X4 Pro; Licorice; Unofficial; +https://github.com/Alluneve/jnc-inkapp)'
 
 Config.PREVIEW_PAGES = 5   -- preview shows at most this many pages
 

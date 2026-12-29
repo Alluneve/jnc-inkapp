@@ -13,7 +13,8 @@ function Storage.store_read(name)
 end
 
 function Storage.store_write(name, s)
-  pcall(function() ctx.storage:write(name, s) end)
+  local ok, result, err = pcall(function() return ctx.storage:write(name, s) end)
+  return ok and result ~= false and (result ~= nil or err == nil)
 end
 
 function Storage.store_remove(name)

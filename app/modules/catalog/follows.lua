@@ -7,7 +7,6 @@ local Browse = State.modules.Browse
 local Follows = State.modules.Follows
 local Recent = State.modules.Recent
 local Series = State.modules.Series
-local Config = State.modules.config
 local Navigation = State.modules.Navigation
 local Storage = State.modules.Storage
 local Input = State.modules.Input
@@ -340,7 +339,7 @@ function Follows.fetch_follows(force, on_done, opts)
       if w.gen == UI.gen then w.fn(rows, err) end
     end
   end
-  ApiClient.api_post('/series?limit=100&skip=0', { only_follows = true },
+  ApiClient.query_series(100, 0, { only_follows = true },
     not opts.silent and 'Loading followed series...' or nil,
     function(data, err)
       if UI.follow_fetch_id ~= fetch_id then return end  -- replaced
@@ -521,7 +520,7 @@ function Follows.load_follows()
                      { now - 3 * 86400, now - 86400 },
                      { now - 86400, now + 86400 } }
       if i > #wins then events_done(); return end
-      ApiClient.api_get(Recent.events_path(wins[i][1], wins[i][2]),
+      ApiClient.get_events(wins[i][1], wins[i][2],
         not cached and 'Loading latest updates...' or nil,
         function(data)
           if not Navigation.gen_current(gen) then return end
@@ -560,9 +559,7 @@ function Follows.toggle_follow()
     if State.series_id_current == sid then State.series_following = prev end
     Follows.sync_follow_state(sid, slug, prev)
   end
-  ApiClient.request({ url = Config.API .. '/me/follow/' .. Text.url_encode(sid),
-      method = want and 'PUT' or 'DELETE', auth = true,
-      on_supersede = revert },
+  ApiClient.set_following(sid, want, revert,
     want and 'Following...' or 'Unfollowing...', function(resp, err, code)
       if UI.follow_pending == sid then UI.follow_pending = nil end
       local msg

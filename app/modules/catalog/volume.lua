@@ -17,7 +17,7 @@ Volume.fetch_volume_desc = function(row, gen, on_done)
   end
   row.desc_tried = true
   row.desc_loading = true
-  ApiClient.api_get('/volumes/' .. Text.url_encode(row.volume_id), nil,
+  ApiClient.get_volume(row.volume_id, nil,
     function(data)
       row.desc_loading = nil
       if data then
@@ -146,7 +146,7 @@ function Volume.load_volume_parts(row, on_done)
     if State.current_vol == row then UI.volume_refreshing = nil end
     if on_done then on_done(ok) end
   end
-  ApiClient.api_get('/volumes/' .. Text.url_encode(row.volume_id) .. '/parts?limit=100', 'Loading parts...',
+  ApiClient.get_volume_parts(row.volume_id, 'Loading parts...',
     function(data, err)
       local current = Navigation.gen_current(gen) and State.screen == 'volume'
         and State.current_vol == row

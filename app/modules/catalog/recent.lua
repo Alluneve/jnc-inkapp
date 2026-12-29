@@ -162,12 +162,7 @@ Recent.parse_events = function(data, for_matching)
   return rows
 end
 
-Recent.events_path = function(from_epoch, to_epoch)
-  local from = DateTime.iso_date(from_epoch) .. 'T00:00:00.000Z'
-  local to = DateTime.iso_date(to_epoch) .. 'T00:00:00.000Z'
-  return '/events?limit=100&start_date=' .. Text.url_encode(from)
-    .. '&end_date=' .. Text.url_encode(to)
-end
+
 
 -- Recent loads ONE day at a time: the events window is that single day,
 -- small enough to arrive whole under the firmware's ~128 KB cap (the
@@ -241,7 +236,7 @@ function Recent.load_recent(offset, auto)
       Recent.load_recent(UI.recent_offset, auto) end)
     return
   end
-  ApiClient.api_get(Recent.events_path(day, day + 86400),
+  ApiClient.get_events(day, day + 86400,
     not cached and 'Loading recent releases...' or nil,
     function(data, err)
       if not Navigation.gen_current(gen) or State.home_mode ~= 'recent' then return end

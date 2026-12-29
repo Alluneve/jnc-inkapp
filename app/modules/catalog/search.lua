@@ -37,7 +37,7 @@ function Search.do_search(q)
   -- Try the server-side search first; fall back to paging GET /series and
   -- matching titles locally if the JSON API rejects it.
   local function server_page(skip, pages_left)
-    ApiClient.api_post('/series?limit=100&skip=' .. skip,
+    ApiClient.query_series(100, skip,
       { query = q, type = 'NOVEL', sort = 'AZ' }, 'Searching...',
       function(data, err)
         if not Navigation.gen_current(gen) then return end
@@ -61,7 +61,7 @@ function Search.do_search(q)
       end)
   end
   local_page = function(skip, pages_left)
-    ApiClient.api_get('/series?limit=100&skip=' .. skip, 'Searching...', function(data, err)
+    ApiClient.list_series(100, skip, 'Searching...', function(data, err)
       if not Navigation.gen_current(gen) then return end
       if not data then
         if #rows > 0 then finish()

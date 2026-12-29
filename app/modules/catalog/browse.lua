@@ -135,6 +135,10 @@ function Browse.browse_fetch_window(start_skip, base_page, cb, background)
     local skip = start_skip + raw
     local function handle(data, err)
       if not data then
+        if ApiClient.offline then
+          if #rows > 0 then finish() else cb(nil, err) end
+          return
+        end
         if not State.browse_post_failed then
           -- SeriesQuery POST rejected: fall back to plain GET
           State.browse_post_failed = true
@@ -174,11 +178,11 @@ function Browse.browse_fetch_window(start_skip, base_page, cb, background)
       UI.browse_prefetching = nil
     end
     if State.browse_post_failed then
-      ApiClient.api_get('/series?limit=50&skip=' .. skip, 'Loading series...',
+      ApiClient.list_series(50, skip, 'Loading series...',
         handle, { on_supersede = superseded,
           background = background })
     else
-      ApiClient.api_post('/series?limit=50&skip=' .. skip,
+      ApiClient.query_series(50, skip,
         { type = 'NOVEL', sort = sort }, 'Loading series...', handle,
         { on_supersede = superseded, background = background })
     end

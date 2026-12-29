@@ -185,6 +185,21 @@ function Layout.current_header()
   return '', ''
 end
 
+-- Keep offline/cached status in the existing subtitle layout, not a
+-- modal popup. Show it on metadata screens without changing controls.
+local normal_header = Layout.current_header
+function Layout.current_header()
+  local title, sub = normal_header()
+  local api = State.modules.ApiClient
+  if State.screen == 'home' or State.screen == 'browse' or State.screen == 'search'
+      or State.screen == 'series' or State.screen == 'volume' then
+    local flag = api.offline and 'Offline' or
+      (api.cached_gen == UI.gen and 'Cached' or nil)
+    if flag then sub = flag .. ((sub and sub ~= '') and (' | ' .. sub) or '') end
+  end
+  return title, sub
+end
+
 Layout.header_bottom = function()
   local title, sub = Layout.current_header()
   return Layout.current_header_layout(title, sub).bottom

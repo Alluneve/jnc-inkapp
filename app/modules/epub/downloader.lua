@@ -3,7 +3,6 @@ local UI = State.UI
 local ApiClient = State.modules.ApiClient
 local Series = State.modules.Series
 local Volume = State.modules.Volume
-local Config = State.modules.config
 local EpubBuilder = State.modules.EpubBuilder
 local Downloader = State.modules.Downloader
 local Xhtml = State.modules.Xhtml
@@ -50,10 +49,7 @@ Downloader.reset_flags = function()
     pcall(function() Downloader.epub_job.folder:remove(Downloader.epub_job.target) end)
   end
   Downloader.epub_job, State.busy = nil, nil
-  if ApiClient.pending and ApiClient.pending.handle then
-    pcall(function() ApiClient.pending.handle:cancel() end)
-  end
-  ApiClient.pending = nil
+  ApiClient.cancel_pending(true)
   UI.loading, UI.dl_progress, UI.dl_pending = nil, nil, nil
   UI.browse_loading, UI.page_pending, UI.page_queue = nil, nil, nil
   UI.rail_target, UI.flash, UI.follow_pending = nil, nil, nil
@@ -135,8 +131,7 @@ end
 -- as a ZIP entry; on_done(file_name, media_type) or on_done(nil) -- never
 -- fatal. base_name has no extension; it comes from the actual bytes.
 function Downloader.epub_fetch_image(job, url, base_name, on_done)
-  local fetch_url = url:gsub('/webp/', '/jpg/', 1)
-  ApiClient.request({ url = fetch_url, timeout = 60000 },
+  ApiClient.get_image(url,
     'EPUB: image...', function(resp)
       local ext, media
       if resp then ext, media = Downloader.image_format(resp.body) end
@@ -229,8 +224,7 @@ Downloader.epub_next_part = function(job)
   State.busy = 'EPUB: downloading part ' .. job.idx .. ' of ' .. #job.parts
     .. ' (' .. Text.short(row.title, 32) .. ')...'
   Input.refresh()
-  local url = Config.EMBED .. '/' .. Text.url_encode(row.part_id) .. '/data.xhtml'
-  ApiClient.request({ url = url, auth = true, timeout = 60000 }, State.busy,
+  ApiClient.get_part_xhtml(row.part_id, nil, State.busy,
     function(resp, err)
       if not resp then
         Downloader.epub_abort(job, 'EPUB stopped at part ' .. job.idx .. ' of '

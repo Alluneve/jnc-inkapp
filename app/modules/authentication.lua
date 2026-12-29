@@ -5,7 +5,6 @@ local ApiParser = State.modules.ApiParser
 local Authentication = State.modules.Authentication
 local Browse = State.modules.Browse
 local Recent = State.modules.Recent
-local Config = State.modules.config
 local Downloader = State.modules.Downloader
 local Navigation = State.modules.Navigation
 local Storage = State.modules.Storage
@@ -14,19 +13,7 @@ local Storage = State.modules.Storage
 
 function Authentication.do_login(login, password)
   local gen = Navigation.bump_gen()
-  local body
-  local okj, enc = pcall(function()
-    return ctx.json:encode({ login = login, password = password, slim = true })
-  end)
-  if okj and type(enc) == 'string' then
-    body = enc
-  else
-    local function esc(s)
-      return '"' .. tostring(s):gsub('[\\"]', '\\%0'):gsub('\n', '\\n') .. '"'
-    end
-    body = '{"login":' .. esc(login) .. ',"password":' .. esc(password) .. ',"slim":true}'
-  end
-  ApiClient.request({ url = Config.API .. '/auth/login?format=json', method = 'POST', body = body },
+  ApiClient.login(login, password,
     'Logging in...', function(resp, err, code)
       if not Navigation.gen_current(gen) then return end
       if not resp then
@@ -50,11 +37,12 @@ function Authentication.do_login(login, password)
         State.screen = 'login'
         return
       end
+      ApiClient.clear_cache()
       State.token = tostring(tok)
       Storage.save_config()
       State.status = 'Logged in.'
       State.screen = 'home'
-      ApiClient.api_get('/me', 'Checking account...', function(me)
+      ApiClient.get_account('Checking account...', function(me)
         if not Navigation.gen_current(gen) then return end
         if me then
           local un = ApiParser.field(me, { 'username', 'email' })
@@ -72,6 +60,7 @@ end
 function Authentication.log_out()
   Navigation.bump_gen()
   ApiClient.cancel_pending()
+  ApiClient.clear_cache()
   State.token, State.username = nil, nil
   Storage.save_config()
   State.home_items, State.search_items, State.series_rows = {}, {}, {}

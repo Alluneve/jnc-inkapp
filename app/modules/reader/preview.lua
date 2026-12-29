@@ -176,11 +176,9 @@ function Preview.start_preview(part, vol, back)
       return
     end
     set_preview_desc()
-    local url = Config.EMBED .. '/' .. Text.url_encode(part.part_id) .. '/data.xhtml'
-    ApiClient.request({ url = url, auth = true, timeout = 60000,
-        on_supersede = function()
+    ApiClient.get_part_xhtml(part.part_id, function()
           if UI.loading == 'preview' then UI.loading = nil end
-        end },
+        end,
       'Loading preview...', function(resp, err)
         if not Navigation.gen_current(gen) then return end  -- backed out
         Navigation.clear_loading('preview')
@@ -215,7 +213,7 @@ function Preview.start_preview(part, vol, back)
     -- part description loads on this page only, tolerant of
     -- failure (the preview itself is what matters)
     part.desc_tried = true
-    ApiClient.api_get('/parts/' .. Text.url_encode(part.part_id), nil,
+    ApiClient.get_part(part.part_id, nil,
       function(data)
         if data then
           local pr = type(data.part) == 'table' and data.part or data

@@ -8,6 +8,7 @@ local C = Config.C
 State.modules = {
   config = Config,
   ApiClient = {},
+  ApiCache = {},
   ApiParser = {},
   Authentication = {},
   Browse = {},

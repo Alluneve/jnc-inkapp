@@ -272,7 +272,7 @@ Series.fetch_series_desc = function(gen, sid, on_done)
   end
   if UI.series_desc_loading then return end  -- its on_done runs
   UI.series_desc_loading = true
-  ApiClient.api_get('/series/' .. Text.url_encode(sid), nil, function(data)
+  ApiClient.get_series(sid, nil, function(data)
     UI.series_desc_loading = nil
     if not Navigation.gen_current(gen) or State.series_id_current ~= sid then
       if on_done then on_done() end
@@ -433,8 +433,7 @@ Series.count_availability = function(gen, sid, on_done)
   end
   UI.avail_counting = sid
   target.count_tried = true
-  ApiClient.api_get('/volumes/' .. Text.url_encode(target.volume_id)
-    .. '/parts?limit=100', nil, function(data, err)
+  ApiClient.get_volume_parts(target.volume_id, nil, function(data, err)
     if UI.avail_counting == sid then UI.avail_counting = nil end
     if not Navigation.gen_current(gen) or State.screen ~= 'series'
       or State.series_id_current ~= sid then
@@ -498,7 +497,7 @@ function Series.open_series(series_id, title, back, following, slug)
   State.current_vol, State.menu_part, State.menu_vol = nil, nil, nil
   State.screen = 'series'
   Navigation.set_loading('series')
-  ApiClient.api_get('/series/' .. Text.url_encode(series_id) .. '/aggregate', 'Loading series...',
+  ApiClient.get_series_aggregate(series_id, 'Loading series...',
     function(data, err)
       if not Navigation.gen_current(gen)
         or State.series_id_current ~= series_id then return end
@@ -515,7 +514,7 @@ function Series.open_series(series_id, title, back, following, slug)
           return
         end
       end
-      ApiClient.api_get('/series/' .. Text.url_encode(series_id) .. '/volumes?limit=100', 'Loading volumes...',
+      ApiClient.get_series_volumes(series_id, 'Loading volumes...',
         function(data2, err2)
           if not Navigation.gen_current(gen)
             or State.series_id_current ~= series_id then return end
