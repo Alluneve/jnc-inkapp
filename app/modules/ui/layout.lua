@@ -25,7 +25,9 @@ local Text = State.modules.Text
 Layout.header_action = function()
   if State.screen == 'series' then
     return State.series_following and 'star_filled' or 'star_outline'
-  elseif State.screen == 'volume' and State.current_vol then
+  elseif State.screen == 'volume' and State.current_vol
+      and State.token and not State.modules.ApiClient.auth_rejected
+      and State.current_vol.owned == true then
     return 'download'
   elseif State.screen == 'preview' and State.menu_vol then
     return 'download'

@@ -5,20 +5,19 @@ local Authentication = State.modules.Authentication
 local Config = State.modules.config
 local SettingsScreen = State.modules.SettingsScreen
 local Storage = State.modules.Storage
+local Input = State.modules.Input
 local Layout = State.modules.Layout
 local Text = State.modules.Text
 
--- Settings body: the bookshelf line, the download-folder
--- radio choice, centered Log out above the navigation bar,
--- and an About footer under Log out / above the nav. One
--- layout function feeds both drawing and tap hit-testing.
+-- Settings body: part retention, Log out, and About footer.
+-- Download folders are no longer user-selectable. The new
+-- download implementation will use fixed JBooks/JParts roots.
 function SettingsScreen.settings_layout()
   local width = State.W - 2 * Config.SIDE
   local lh = Text.line_height('small')
-  local folder = Storage.valid_folder(UI.folder) and UI.folder
-    or 'Downloads'
   local facts = {
-    'Open downloaded books from the Xteink Bookshelf.',
+    'Temporary parts are saved to Downloads/JParts.',
+    'Temporary part retention: 1 to 72 hours.'
   }
   local lines = {}
   local y = Layout.header_bottom() + 40
@@ -33,31 +32,18 @@ function SettingsScreen.settings_layout()
     y = y + 20
   end
   y = y + 28  -- clear space after the text, before the controls
-  -- download-folder choice: radio rows (circle + label, filled
-  -- dot on the selected one), Downloads / Documents / Public
-  -- (Books confirmed unwritable on-device, never offered),
-  -- persisted, default Downloads.
-  lines[#lines + 1] = { text = 'Save EPUBs to:', x = Config.SIDE, y = y }
-  y = y + lh + 20
-  local folder_buttons = {}
-  for _, name in ipairs(C.FOLDERS) do
-    -- tighter still (v0.4.7); 42px rows keep a usable target
-    folder_buttons[#folder_buttons + 1] = {
-      name = name, selected = name == folder,
-      x = Config.SIDE, y = y, w = width, h = 42,
-      cx = Config.SIDE + 18, cy = y + 21, r = 12,
-      label_x = Config.SIDE + 48,
-    }
-    y = y + 44
-  end
-  y = y - 2
+  local retention = {
+    x = Config.SIDE, y = y, w = width, h = 52,
+    label = 'Part retention: ' .. Storage.part_retention_hours(UI.part_retention_hours) .. ' h',
+  }
+  y = y + retention.h
   local logout = State.token and {
       x = math.floor((State.W - 220) / 2), y = y + 32, w = 220, h = 64 }
     or nil
   -- About footer, anchored above the nav bar
   local footer_texts = {
     'Version ' .. C.VERSION,
-    'Developed by jpazer, Alluneve'
+    'Developed by Alluneve, jpazer'
   }
   local footer = {}
   local fy = State.BTN_Y - 18 - #footer_texts * (lh + 6)
@@ -72,8 +58,7 @@ function SettingsScreen.settings_layout()
     lines = lines,
     footer = footer,
     logout = logout,
-    folder = folder,
-    folder_buttons = folder_buttons,
+    retention = retention,
   }
 end
 
@@ -82,17 +67,10 @@ function SettingsScreen.draw(gg)
   for _, l in ipairs(L.lines) do
     gg:text(l.x, l.y, l.text, { font = Text.font('small') })
   end
-  for _, b in ipairs(L.folder_buttons) do
-    -- radio: circle outline, filled dot when selected, label
-    gg:circle(b.cx, b.cy, b.r,
-      { line_width = b.selected and C.HEAD_LW or C.RULE_LW })
-    if b.selected then
-      gg:circle(b.cx, b.cy, 5, { fill = true })
-    end
-    gg:text(b.label_x,
-      b.cy - math.floor(Text.line_height('medium') / 2),
-      b.name, { font = Text.font('medium') })
-  end
+  local r = L.retention
+  gg:rect(r.x, r.y, r.w, r.h, { line_width = C.RULE_LW })
+  gg:text(r.x + 12, r.y + math.floor((r.h - Text.line_height('medium')) / 2),
+    r.label, { font = Text.font('medium') })
   if L.logout then
     local b = L.logout
     gg:rect(b.x, b.y, b.w, b.h, { line_width = C.RULE_LW })
@@ -105,14 +83,28 @@ end
 
 function SettingsScreen.tap(x, y)
   local L = SettingsScreen.settings_layout()
-  for _, fb in ipairs(L.folder_buttons) do
-    if x >= fb.x and x < fb.x + fb.w
-        and y >= fb.y and y < fb.y + fb.h then
-      UI.folder = fb.name
-      Storage.save_config()  -- persisted across restarts
-      State.status = nil
-      return
-    end
+  local r = L.retention
+  if x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h then
+    ctx.input:text({
+      title = 'Part retention (1-72 hours)',
+      text = tostring(Storage.part_retention_hours(UI.part_retention_hours)),
+      max_bytes = 3,
+    }, function(c, value)
+      if type(value) == 'string' and value:match('^%s*%d+%s*$') then
+        local hours = tonumber(value)
+        if hours and hours >= 1 and hours <= C.PART_RETENTION_MAX_HOURS then
+          UI.part_retention_hours = Storage.part_retention_hours(hours)
+          Storage.save_config()
+          State.status = nil
+        else
+          State.status = 'Enter a whole number from 1 to 72.'
+        end
+      elseif type(value) == 'string' and value ~= '' then
+        State.status = 'Enter a whole number from 1 to 72.'
+      end
+      Input.refresh()
+    end)
+    return
   end
   local b = L.logout
   if b and x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h then

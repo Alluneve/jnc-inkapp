@@ -132,4 +132,21 @@ State.release_other_caches = function()
   State.gc()
 end
 
+-- Shared UI recovery; not an EPUB-specific operation.
+State.reset_operation_flags = function()
+  local downloader = State.modules.Downloader
+  if downloader.cancel_part_download then pcall(downloader.cancel_part_download) end
+  downloader.epub_job, State.busy = nil, nil
+  State.modules.ApiClient.cancel_pending(true)
+  UI.loading, UI.dl_progress, UI.dl_pending = nil, nil, nil
+  UI.browse_loading, UI.page_pending, UI.page_queue = nil, nil, nil
+  UI.rail_target, UI.flash, UI.follow_pending = nil, nil, nil
+  UI.rail_target_frac, UI.browse_letter = nil, nil
+  UI.browse_fraction, UI.browse_prefetching = nil, nil
+  UI.browse_next_window = nil
+  UI.volume_refreshing, UI.browse_wait = nil, nil
+  State.clear_layout_caches()
+  State.gc()
+end
+
 return State

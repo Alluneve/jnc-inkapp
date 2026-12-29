@@ -37,7 +37,7 @@ end
 
 -- Part row tap zones: download icon at the far right, eye icon next to
 -- it, row body (including the downloaded check) opens the preview.
--- Locked parts show why preview is unavailable; download still works.
+-- Locked parts cannot enter the temporary download path.
 function Input.part_tap(r, vol, back, x)
   State.menu_part, State.menu_vol, State.menu_back = r, vol, back
   if UI.volume_refreshing and State.screen == 'volume' then
@@ -79,7 +79,7 @@ Input.page_feedback = function(dir, apply, kind)
           if q.gen == UI.gen and q.screen == State.screen then
             local ok, e = pcall(q.fn)
             if not ok then
-              Downloader.reset_flags()
+              State.reset_operation_flags()
               State.status = 'Error: ' .. Text.short(e, 60)
             end
           end
@@ -92,7 +92,7 @@ Input.page_feedback = function(dir, apply, kind)
   else
     local ok, e = pcall(apply)
     if not ok then
-      Downloader.reset_flags()
+      State.reset_operation_flags()
       State.status = 'Error: ' .. Text.short(e, 60)
     end
   end
@@ -233,7 +233,7 @@ function Input.tap(x, y)
   if (Downloader.epub_job or UI.dl_pending) and not ApiClient.pending and not State.busy then
     -- stale in-progress flag (a download died without cleaning
     -- up): reset it instead of blocking navigation forever
-    Downloader.reset_flags()
+    State.reset_operation_flags()
   end
   if Downloader.epub_job or UI.dl_pending then
     -- the one blocking case: navigating away mid-EPUB could
@@ -315,11 +315,10 @@ function Input.tap(x, y)
     if action == 'download' then
       if State.screen == 'preview' then
         Preview.menu_get_epub()
-      elseif UI.loading == 'volume' or UI.volume_refreshing then
-        State.status = 'Still loading parts...'
-      elseif State.current_vol then
-        if UI.loading == 'volume' then UI.loading = nil end
-        Downloader.start_epub(State.current_vol)
+      elseif State.screen == 'volume' and State.current_vol then
+        -- Disabled full-book action: a local notice only. Part preview
+        -- and download actions are deliberately separate.
+        Downloader.download_book(State.current_vol)
       end
     else
       Follows.toggle_follow()
@@ -401,7 +400,7 @@ function Input.on_input(c, ev)
     end
   end)
   if not ok then
-    if Downloader.reset_flags then Downloader.reset_flags() end
+    if State.reset_operation_flags then State.reset_operation_flags() end
     State.status = 'Error: ' .. Text.short(e, 60)
   end
   Input.refresh()

@@ -27,10 +27,9 @@ function LoginScreen.draw_login_toggle(gg)
 end
 
 function LoginScreen.draw(gg)
-  Components.draw_body(gg, 'Log in with your J-Novel Club account to download the '
-    .. 'prepub parts your subscription covers as EPUBs for the regular '
-    .. 'reader. Only a login token is kept on the card, never your '
-    .. 'password.')
+  Components.draw_body(gg, 'Log in with your J-Novel Club account to browse '
+    .. 'your series, preview and download temporary parts. '
+    .. 'Only a login token is kept on the card, never your password.')
   LoginScreen.draw_login_toggle(gg)
 end
 

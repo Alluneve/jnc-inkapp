@@ -40,6 +40,12 @@ Components.status_ms = function(text)
 end
 
 Components.status_watch = function()
+  -- The disabled full-book action is explicitly dismissible using the
+  -- existing popup close button, rather than timed away.
+  if State.status and State.status == Downloader.BOOK_DOWNLOAD_NOTICE then
+    UI.status_seen = nil
+    return
+  end
   if not State.status or State.status == '' or State.busy or ApiClient.pending or Downloader.epub_job
     or UI.dl_pending then
     UI.status_seen = nil
@@ -567,7 +573,7 @@ function Components.on_draw(c, gg)
     -- draw failure (e.g. not enough memory): shed every cache
     -- and reset in-progress flags so the next draw / navigation
     -- works, instead of wedging on the error screen
-    if Downloader.reset_flags then Downloader.reset_flags() end
+    if State.reset_operation_flags then State.reset_operation_flags() end
     if State.screen ~= 'browse' then Browse.free_browse() end
     pcall(function()
       gg:text(8, State.H - 60, Text.fit('draw ERR ' .. tostring(e), 'small', State.W - 16),

@@ -15,7 +15,7 @@ require("modules.catalog.search")
 require("modules.catalog.series")
 require("modules.catalog.volume")
 require("modules.epub.builder")
-require("modules.epub.downloader")
+local Downloader = require("modules.epub.downloader")
 require("modules.epub.xhtml")
 require("modules.epub.zip")
 require("modules.navigation")
@@ -41,6 +41,11 @@ end
 function on_load(c)
   local ok, e = pcall(function()
     Storage.load_config()
+    local ready, warning = Storage.load_part_inventory()
+    if ready then
+      local cleaned, err = Storage.cleanup_parts(not State.token)
+      if not cleaned then warning = err end
+    end
     Storage.load_download_history()
     if State.token then
       State.screen = 'home'
@@ -48,10 +53,12 @@ function on_load(c)
     else
       State.screen = 'login'
     end
+    if warning then State.status = warning end
   end)
   if not ok then State.status = 'Error: ' .. Text.short(e, 60) end
 end
 
 function on_leave()
+  Downloader.cancel_part_download()
   ApiClient.on_leave()
 end

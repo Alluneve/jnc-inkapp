@@ -68,7 +68,7 @@ function Authentication.log_out()
   State.series_desc, State.series_creator, State.series_slug_current = nil, nil, nil
   State.current_vol, State.menu_part, State.menu_vol = nil, nil, nil
   Browse.free_browse()
-  if Downloader.reset_flags then Downloader.reset_flags() end
+  if State.reset_operation_flags then State.reset_operation_flags() end
   State.followed_keys, State.followed_state = {}, 'unknown'
   UI.loading, UI.search_term, UI.recent_offset = nil, nil, nil
   UI.show_password = nil
@@ -81,8 +81,9 @@ function Authentication.log_out()
   Storage.store_remove('follows-cache.txt')
   Storage.store_remove('recent-cache.txt')
   Storage.store_remove('avail-cache.txt')
+  local cleared, warning = Storage.cleanup_parts(true)
   State.screen = 'login'
-  State.status = 'Logged out.'
+  State.status = cleared and 'Logged out.' or ('Logged out. ' .. tostring(warning))
 end
 
 return Authentication

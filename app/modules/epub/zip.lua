@@ -37,20 +37,19 @@ function EpubZip.crc_bytes(hi, lo)
   return string.char(lo % 256, lo // 256, hi % 256, hi // 256)
 end
 
--- append bytes to the job's target file, chunked under the largest write
+-- A sink accepts one byte string and its expected offset, returning
+-- true only after a complete write. It owns file creation, append,
+-- staging and cleanup. ZIP code never opens or deletes files.
 function EpubZip.epub_write(job, data)
+  if job.write_error then return nil, job.write_error end
   local pos = 1
   while pos <= #data do
     local chunk = data:sub(pos, pos + 199999)
-    local ok, res, err = pcall(function()
-      if job.started then return job.folder:append(job.target, chunk)
-      else return job.folder:write(job.target, chunk) end
-    end)
-    if not ok or res == false or (res == nil and err ~= nil) then
+    local ok, res, err = pcall(job.sink, chunk, job.offset)
+    if not ok or res ~= true then
       job.write_error = tostring(err or res or 'io_error')
       return nil, job.write_error
     end
-    job.started = true
     job.offset = job.offset + #chunk
     pos = pos + #chunk
   end

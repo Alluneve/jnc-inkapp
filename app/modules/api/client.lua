@@ -140,7 +140,7 @@ local function request(opts, label, on_done)
     if ApiClient.pending == job then ApiClient.pending, State.busy = nil, nil end
     local okd, e = pcall(on_done, nil, msg)
     if not okd then
-      if Downloader.reset_flags then Downloader.reset_flags() end
+      if State.reset_operation_flags then State.reset_operation_flags() end
       State.status = 'Error: ' .. Text.short(e, 60)
     end
     Input.refresh()
@@ -219,7 +219,7 @@ local function request(opts, label, on_done)
           -- a handler that dies (e.g. out of memory parsing) must
           -- not leave loading/download flags stuck: reset them all
           -- so navigation always works again
-          if Downloader.reset_flags then Downloader.reset_flags() end
+          if State.reset_operation_flags then State.reset_operation_flags() end
           State.status = 'Error: ' .. Text.short(e, 60)
           State.gc()
         end
@@ -480,7 +480,7 @@ local function metadata_request(spec, label, on_done, opts)
         on_done(data)
       end)
       if not ok then
-        if Downloader.reset_flags then Downloader.reset_flags() end
+        if State.reset_operation_flags then State.reset_operation_flags() end
         State.status = 'Error: ' .. Text.short(err, 60)
         State.gc()
       end

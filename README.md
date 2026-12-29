@@ -1,8 +1,10 @@
-# J-Novel Club Prepub Reader for Xteink
+# J-Novel Club for Xteink
 
-An unofficial J-Novel Club client for Xteink e-readers running Licorice firmware, providing access to prepublication light novel releases through a lightweight, device-native interface.
+Your J-Novel Club library on Xteink. Discover light novels, follow your favourite series, preview prepublications and read available parts offline.
 
-This project is a fork of [jpazer/jnc-inkapp](https://github.com/jpazer/jnc-inkapp), with a focus on maintainability, modular architecture, resource efficiency, and continued development.
+An unofficial, lightweight client for Xteink e-readers running Licorice firmware, designed around the resource constraints of embedded e-ink devices.
+
+Originally forked from [jpazer/jnc-inkapp](https://github.com/jpazer/jnc-inkapp), this project focuses on maintainability, modular architecture, resource efficiency and continued development.
 
 ## Features
 
@@ -10,20 +12,29 @@ This project is a fork of [jpazer/jnc-inkapp](https://github.com/jpazer/jnc-inka
 
 - View followed series and their latest updates.
 - Browse recent prepublication releases by date.
-- Explore the complete light novel catalog alphabetically or by newest release.
+- Explore the light novel catalog alphabetically or by newest release.
 - Search for series by title.
 - Follow and unfollow series directly from the application.
-- Navigate between series, volumes, and individual parts.
+- Navigate between series, volumes and individual parts.
 - View release progress and part availability.
 
-### Reading and downloading
+### Reading
 
-- Preview the first five pages of a part directly within the application.
-- Download available volume contents as an EPUB.
+- Preview the first five pages of a part within the application.
+- Temporarily download accessible individual parts as EPUB files.
 - Include cover artwork and illustrations when available.
-- Configure the destination folder: Downloads, Documents, or Public.
-- Track previously downloaded volumes and parts.
-- Download partially released volumes containing the currently available parts.
+- Read downloaded parts through the native Xteink EPUB reader.
+- Identify previously downloaded parts.
+
+### Performance and offline support
+
+- Two-tier caching using memory and application-private storage.
+- HTTP ETag support for efficient cache revalidation.
+- Offline browsing of previously cached catalog information.
+- On-demand Wi-Fi connectivity.
+- Background metadata refreshes when connectivity is already available.
+- Centralised API communication with an application-specific User-Agent.
+- Bounded cache storage and memory-conscious processing.
 
 ### Account management
 
@@ -32,15 +43,56 @@ This project is a fork of [jpazer/jnc-inkapp](https://github.com/jpazer/jnc-inka
 - Retain your authentication token without storing your password.
 - Log out directly from the application settings.
 
+## Download management
+
+The application distinguishes between temporary prepublication content and permanently owned books.
+
+### JParts
+
+**Status: Available**
+
+Individual prepublication parts are stored in:
+
+    Downloads/JParts/
+
+Downloads are temporary and intended exclusively for offline personal reading.
+
+- Access is verified by J-Novel Club when downloading a part.
+- Default retention is 72 hours.
+- Retention can be shortened through the application settings.
+- The maximum retention period is hard-coded to 72 hours.
+- Duplicate downloads are prevented.
+- Expired downloads are removed when the application starts.
+- Logging out removes registered temporary downloads.
+
+Expiration checks are performed locally and do not require an internet connection.
+
+Automatic cleanup depends on the application being launched and cannot be guaranteed after uninstallation or manual relocation of downloaded files.
+
+### JBooks
+
+**Status: Under development**
+
+JBooks will provide permanent downloads of officially published EPUB files purchased through J-Novel Club.
+
+The planned storage location is:
+
+    Documents/JBooks/
+
+Unlike JParts, JBooks will download the original EPUB supplied by J-Novel Club without reconstructing the publication from individual parts.
+
+Full-volume downloads are currently disabled due to limitations in the Licorice InkApp HTTP file-saving API and the absence of HTTP byte-range support on the J-Novel Club EPUB download endpoint.
+
 ## Requirements
 
-- A J-Novel Club account with an active subscription.
-- An Xteink device running Licorice firmware with InkApp API 2.33 or later.
-- An active Wi-Fi connection.
+- An existing J-Novel Club account.
+- Appropriate subscription or purchase access for the content being requested.
+- An Xteink device running Licorice firmware with InkApp API 2.41 or later.
+- Wi-Fi connectivity for authentication and retrieving new content.
 
-The original application was developed and tested on the Xteink X4 Pro. Compatibility with other Licorice devices is not guaranteed.
+Development and testing are performed on the Xteink X4 Pro. Compatibility with other Licorice devices is not guaranteed.
 
-Only light novels are supported. DRM-protected manga content is not supported.
+Only light novels are supported.
 
 ## Installation
 
@@ -54,19 +106,21 @@ Only light novels are supported. DRM-protected manga content is not supported.
 
 ## Usage and limitations
 
-Due to limitations of the InkApp API, the application cannot directly launch the device's native EPUB reader.
+Downloaded EPUB files are opened through the native Xteink Bookshelf or file browser after leaving the application.
 
-After downloading a volume, exit the application and open the resulting EPUB through the device's Bookshelf.
+Content availability is determined by J-Novel Club and the permissions associated with your account.
 
-The native Books directory is not writable by InkApps. Downloaded files are therefore stored in Downloads, Documents, or Public, depending on your selected preference.
+Cached catalog information may be available without an internet connection, but downloading new content requires connectivity.
 
-Content availability is determined by your J-Novel Club account and subscription. Expired and unreleased parts are identified within the interface and excluded from downloads when inaccessible.
+The application communicates directly with J-Novel Club. No companion application, intermediary server or external download relay is required.
 
-No publication content is bundled with this application.
+The device's native Cloud Sync functionality operates independently of this application.
+
+No publication content is distributed with the application.
 
 ## Development
 
-The project aims to provide a maintainable and resource-efficient application suited to the constraints of embedded e-reader hardware.
+The application is written in Lua and packaged into the Xteink `.xtapp` format.
 
 Development priorities include:
 
@@ -75,26 +129,30 @@ Development priorities include:
 - Predictable memory consumption.
 - Minimal unnecessary processing.
 - Efficient rendering and navigation.
-- Explicit management of application state and resources.
-- Reliable network request handling.
+- Battery-conscious network communication.
+- Reliable storage and cache management.
 - Automated packaging and release workflows.
 
-The application is written in Lua and packaged into the Xteink `.xtapp` format.
+### Planned improvements
 
-## Screenshots
-
-![Followed series](screenshots/01-followed.png)
-![Browse catalog](screenshots/02-browse.png)
-![Series overview](screenshots/03-series.png)
-![Volume overview](screenshots/04-volume.png)
-![Part preview](screenshots/05-preview.png)
-![Application settings](screenshots/06-settings.png)
-![Completed EPUB download](screenshots/07-completion.png)
-![Recent releases](screenshots/08-recent.png)
+- Official purchased EPUB downloads through JBooks.
+- Dedicated download management.
+- Further offline functionality.
+- Improved navigation and user experience.
+- Continued performance and battery optimisation.
 
 ## Contributing
 
-Contributions, bug reports, and suggestions are welcome through GitHub Issues and Pull Requests.
+Contributions, bug reports and suggestions are welcome through GitHub Issues and Pull Requests.
+
+When reporting an issue, please include:
+
+- Application version.
+- Xteink device model.
+- Licorice firmware version.
+- Steps required to reproduce the issue.
+
+Do not include account credentials or authentication tokens in bug reports.
 
 Contributions to this fork are accepted under the GNU General Public License, version 3 only (GPL-3.0-only), unless explicitly stated otherwise.
 
@@ -112,11 +170,16 @@ Redistribution of the combined modified application is subject to the terms of G
 
 ## Credits
 
-- [jpazer](https://github.com/jpazer): Original application, design, implementation, and initial on-device testing.
-- [Alluneve](https://github.com/Alluneve): Fork maintenance, architectural refactoring, release infrastructure, and continued development.
+- [Alluneve](https://github.com/Alluneve): Project maintenance, architectural rewrite, caching framework, download management, release infrastructure and continued development.
+- [jpazer](https://github.com/jpazer): Original application, design, implementation and initial on-device testing.
+- [kycube](https://github.com/kycube/x4pro-emu): XTApp packaging tooling and firmware research.
 
 ## Disclaimer
 
-This is an independent, unofficial project. It is not affiliated with, endorsed by, or supported by J-Novel Club or Xteink.
+This is an independent, unofficial project. It is not affiliated with, endorsed by or supported by J-Novel Club or Xteink.
 
 The application is intended for personal use with legitimately accessible content through your own J-Novel Club account.
+
+It does not bypass J-Novel Club authentication, purchase requirements or content access restrictions.
+
+All publication rights remain with their respective copyright holders.

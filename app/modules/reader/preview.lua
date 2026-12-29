@@ -224,19 +224,19 @@ function Preview.start_preview(part, vol, back)
   end
 end
 
--- Download icon on a part row / in the preview: the volume EPUB flow
+-- A part request is always explicit; never pass a volume-wide selection
+-- to the temporary EPUB generation path.
 function Preview.menu_get_epub()
-  if not State.menu_vol then
-    State.status = 'No volume known for this part, so there is nothing to download.'
+  local part, volume = State.menu_part, State.menu_vol
+  if not part or not part.part_id or not volume then
+    State.status = 'No part selected.'
     return
   end
-  State.current_vol = State.menu_vol
-  local from = State.screen
-  if State.screen == 'preview' then State.screen = 'volume'; State.volume_page = 1 end
-  if UI.loading == 'preview' or UI.loading == 'volume' then
-    UI.loading = nil
+  if part.locked then
+    State.status = 'This part is not currently readable.'
+    return
   end
-  Downloader.start_epub(State.menu_vol, State.menu_part and State.menu_part.part_id, from)
+  Downloader.download_part(part, volume)
 end
 
 return Preview

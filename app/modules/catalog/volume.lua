@@ -34,7 +34,11 @@ Volume.fetch_volume_desc = function(row, gen, on_done)
         if pub and not row.publishing then
           row.publishing = tostring(pub)
         end
-        if ApiParser.field(vol, { 'owned' }) == true then row.owned = true end
+        local owned = ApiParser.field(vol, { 'owned' })
+        if type(owned) == 'boolean' and row.owned ~= owned then
+          row.owned = owned
+          Layout.invalidate_layout()
+        end
       end
       State.gc()
       if on_done then on_done() end
