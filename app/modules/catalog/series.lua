@@ -272,7 +272,7 @@ Series.fetch_series_desc = function(gen, sid, on_done)
   end
   if UI.series_desc_loading then return end  -- its on_done runs
   UI.series_desc_loading = true
-  ApiClient.get_series(sid, nil, function(data)
+  ApiClient.get_series(sid, nil, function(data, err)
     UI.series_desc_loading = nil
     if not Navigation.gen_current(gen) or State.series_id_current ~= sid then
       if on_done then on_done() end
@@ -281,7 +281,7 @@ Series.fetch_series_desc = function(gen, sid, on_done)
     -- resolved either way: with a description the fixed reserve
     -- stays; without one it collapses instead of skeletoning
     -- forever
-    UI.series_desc_tried = true
+    UI.series_desc_tried = not ApiClient.is_deferred(err) or nil
     if data then
       local sr = type(data.series) == 'table' and data.series or data
       State.series_desc = ApiParser.desc_of(sr) or State.series_desc
@@ -441,7 +441,7 @@ Series.count_availability = function(gen, sid, on_done)
       return
     end
     if not data then
-      if tostring(err):find('occupied', 1, true) then
+      if ApiClient.is_deferred(err) or tostring(err):find('occupied', 1, true) then
         target.count_tried = nil  -- transient: retry on return
       end
       State.gc()

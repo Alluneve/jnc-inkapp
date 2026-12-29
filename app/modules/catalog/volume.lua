@@ -18,8 +18,13 @@ Volume.fetch_volume_desc = function(row, gen, on_done)
   row.desc_tried = true
   row.desc_loading = true
   ApiClient.get_volume(row.volume_id, nil,
-    function(data)
+    function(data, err)
       row.desc_loading = nil
+      if ApiClient.is_deferred(err) then
+        row.desc_tried = nil
+        if on_done then on_done(err) end
+        return
+      end
       if data then
         local vol = type(data.volume) == 'table' and data.volume or data
         row.desc = ApiParser.desc_of(vol) or row.desc
@@ -107,10 +112,11 @@ Volume.prefetch_volume_descs = function(gen, sid)
     return
   end
   UI.desc_prefetching = sid
-  Volume.fetch_volume_desc(target, gen, function()
+  Volume.fetch_volume_desc(target, gen, function(err)
     if UI.desc_prefetching == sid then
       UI.desc_prefetching = nil
     end
+    if ApiClient.is_deferred(err) then return end
     if State.screen ~= 'series' or State.series_id_current ~= sid
         or not Navigation.gen_current(gen) then
       return  -- navigation won; resumes on return

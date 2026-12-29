@@ -381,7 +381,7 @@ function Follows.fetch_follows(force, on_done, opts)
       -- by their callers and by run_waiters
       if on_done then on_done(rows) end
       run_waiters(rows)
-    end, { background = opts.background,
+    end, { background = opts.background, force_network = opts.force_network,
       on_supersede = function()
       -- superseded by an unrelated navigation: forget the fetch so
       -- the next ensure_follows retries instead of queueing forever
@@ -429,7 +429,7 @@ end
 -- latest part is already read (API flag, if ever present) or already
 -- downloaded in this app (local history as the caught-up proxy); the
 -- author line shows instead. Unknown update -> author line, never a guess.
-function Follows.load_follows()
+function Follows.load_follows(force)
   Browse.free_browse()  -- leaving Browse frees its catalog
   local gen = Navigation.bump_gen()
   State.home_mode = 'follows'
@@ -445,7 +445,9 @@ function Follows.load_follows()
     State.status = #cached == 0
       and 'No followed novel series. Use Search, or Recent.'
       or nil
+    ApiClient.cached_gen = gen
     Input.refresh()
+    if not force and not ApiClient.wifi_lease_active() then return end
   else
     State.home_items, State.home_page = {}, 1
     Navigation.set_loading('home')
@@ -462,6 +464,7 @@ function Follows.load_follows()
     local function finish()
       if not Navigation.gen_current(gen) or State.home_mode ~= 'follows' then return end
       Follows.follows_cache_write(rows)
+      if force and not ApiClient.offline then ApiClient.cached_gen = nil end
       State.home_items = rows
       State.home_page = math.max(1, math.min(
         Layout.page_count_items(rows, 'series_list'), State.home_page))
@@ -474,7 +477,7 @@ function Follows.load_follows()
       State.gc()
     end
     Follows.seed_follow_updates(rows, cached)
-    if #rows == 0 then finish(); return end
+    if #rows == 0 or ApiClient.offline then finish(); return end
     local now = DateTime.now_sec()
     -- 2-day windows: a 4-day window can hit the events limit /
     -- ~128 KB cap and drop the newest releases from the tail
@@ -532,10 +535,12 @@ function Follows.load_follows()
           windows_left = windows_left - 1
           if windows_left > 0 then fetch_window(i + 1)
           else events_done() end
-        end, { salvage_events = true })
+        end, { salvage_events = true, background = cached ~= nil and not force,
+          force_network = force })
     end
     fetch_window(1)
-  end, { silent = cached ~= nil, keep_known = cached ~= nil })
+  end, { silent = cached ~= nil, keep_known = cached ~= nil,
+    background = cached ~= nil and not force, force_network = force })
 end
 
 -- Follow/unfollow: PUT /me/follow/{id} to follow, DELETE to unfollow

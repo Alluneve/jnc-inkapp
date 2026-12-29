@@ -472,19 +472,19 @@ function Components.build_buttons()
   -- it overlapped confusingly with Recent's clock).
   local function main_bar(current)
     add('Follows', function()
-      State.screen = 'home'; Follows.load_follows()
+      State.screen = 'home'; Follows.load_follows(current == 'follows')
     end, 'follows', current == 'follows')
     add('Recent', function()
       State.screen = 'home'
       -- fresh open: default day, previous day if it is empty
-      Recent.load_recent(nil, true)
+      Recent.load_recent(nil, true, current == 'recent')
     end, 'recent', current == 'recent')
     add('Browse', function()
       if State.screen == 'browse' then  -- re-tap refreshes the list
         ApiClient.cancel_pending()
         Browse.free_browse()
       end
-      Browse.open_browse()
+      Browse.open_browse(current == 'browse')
     end, 'browse', current == 'browse')
     add('Search', Search.ask_search, 'search', current == 'search')
     add('Settings', function()

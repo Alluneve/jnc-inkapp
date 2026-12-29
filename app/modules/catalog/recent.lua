@@ -196,7 +196,7 @@ end
 -- open on the previous day instead. The stepper shows that date
 -- and can step forward to today (explicit steps never fall back,
 -- so an empty today stays visible when asked for).
-function Recent.load_recent(offset, auto)
+function Recent.load_recent(offset, auto, force)
   Browse.free_browse()  -- leaving Browse frees its catalog
   local gen = Navigation.bump_gen()
   State.home_mode = 'recent'
@@ -212,11 +212,15 @@ function Recent.load_recent(offset, auto)
     Follows.follows_cache_apply()  -- instant stars, if cached
   end
   -- instant render from the card cache (today/yesterday only);
-  -- the refresh below is silent and updates in place. An empty
-  -- cached day does not satisfy a fresh open: auto still checks
-  -- for releases, then falls back to the previous day.
+  -- refresh silently only during a live lease or on explicit refresh.
+  -- An empty cached day is usable too.
   local cached = Recent.recent_cache_read(DateTime.iso_date(day))
-  if auto and cached and #cached == 0 then cached = nil end
+  -- An empty day is also a valid snapshot. On an offline/cache-only
+  -- open, prefer a cached previous day if there is one.
+  if auto and cached and #cached == 0 and not force then
+    local prev = Recent.recent_cache_read(DateTime.iso_date(day - 86400))
+    if prev then Recent.load_recent(UI.recent_offset - 1, false); return end
+  end
   local land_last = UI.recent_land_last
   if cached then
     State.home_items = cached
@@ -226,14 +230,16 @@ function Recent.load_recent(offset, auto)
     UI.loading = nil
     State.status = #cached == 0
       and ('No prepub releases on ' .. label .. '.') or nil
+    ApiClient.cached_gen = gen
     Input.refresh()
+    if not force and not ApiClient.wifi_lease_active() then return end
   else
     State.home_items, State.home_page = {}, 1
     Navigation.set_loading('home')
   end
   if State.followed_state ~= 'known' and State.followed_state ~= 'failed' then
     Follows.ensure_follows(function()
-      Recent.load_recent(UI.recent_offset, auto) end)
+      Recent.load_recent(UI.recent_offset, auto, force) end)
     return
   end
   ApiClient.get_events(day, day + 86400,
@@ -257,6 +263,7 @@ function Recent.load_recent(offset, auto)
         end
       end
       Recent.recent_cache_write(DateTime.iso_date(day), rows)
+      if force and not ApiClient.offline then ApiClient.cached_gen = nil end
       if auto and #rows == 0 then
         Recent.load_recent(UI.recent_offset - 1, false)
         return
@@ -286,7 +293,8 @@ function Recent.load_recent(offset, auto)
       Input.refresh()
       State.gc()
       Follows.refresh_follows_stale()
-    end, { salvage_events = true })
+    end, { salvage_events = true, background = cached ~= nil and not force,
+      force_network = force })
 end
 
 function Recent.load_home()

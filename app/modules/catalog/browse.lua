@@ -102,7 +102,7 @@ end
 -- first page is global page base_page. cb(win) with
 -- win={items, seen, start_skip, base_page, pages, next_skip,
 -- done}, or cb(nil, err). Installs nothing.
-function Browse.browse_fetch_window(start_skip, base_page, cb, background)
+function Browse.browse_fetch_window(start_skip, base_page, cb, background, force)
   local rows, positions, seen = {}, {}, {}
   local raw = 0          -- raw catalog items consumed
   local api_done = false
@@ -135,7 +135,7 @@ function Browse.browse_fetch_window(start_skip, base_page, cb, background)
     local skip = start_skip + raw
     local function handle(data, err)
       if not data then
-        if ApiClient.offline then
+        if ApiClient.offline or ApiClient.is_deferred(err) then
           if #rows > 0 then finish() else cb(nil, err) end
           return
         end
@@ -180,11 +180,11 @@ function Browse.browse_fetch_window(start_skip, base_page, cb, background)
     if State.browse_post_failed then
       ApiClient.list_series(50, skip, 'Loading series...',
         handle, { on_supersede = superseded,
-          background = background })
+          background = background, force_network = force })
     else
       ApiClient.query_series(50, skip,
         { type = 'NOVEL', sort = sort }, 'Loading series...', handle,
-        { on_supersede = superseded, background = background })
+        { on_supersede = superseded, background = background, force_network = force })
     end
   end
   chunk(40)
@@ -234,7 +234,7 @@ end
 
 -- Fetch + install a window, landing per `land` (local page
 -- number, 'last', or a letter to land on). cb(ok) after.
-function Browse.browse_go_window(start_skip, base_page, land, cb)
+function Browse.browse_go_window(start_skip, base_page, land, cb, force)
   UI.browse_loading = true
   local gen = UI.gen
   Browse.browse_fetch_window(start_skip, base_page, function(win, err)
@@ -262,10 +262,10 @@ function Browse.browse_go_window(start_skip, base_page, land, cb)
     Input.refresh()
     Browse.browse_maybe_prefetch()
     if cb then cb(true) end
-  end)
+  end, false, force)
 end
 
-function Browse.open_browse()
+function Browse.open_browse(force)
   local gen = Navigation.bump_gen()
   State.screen = 'browse'
   State.status = nil
@@ -277,7 +277,7 @@ function Browse.open_browse()
       Browse.browse_maybe_prefetch()
       Input.refresh()
     elseif not UI.browse_loading then
-      Browse.browse_go_window(0, 1, 1)
+      Browse.browse_go_window(0, 1, 1, nil, force)
     end
   end)
 end

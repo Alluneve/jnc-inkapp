@@ -14,6 +14,14 @@ local EMBED = 'https://labs.j-novel.club/embed/v2'
 
 ApiClient.pending = nil
 
+local wifi_started
+local schedule_refresh
+local DEFERRED = 'Background refresh deferred'
+
+function ApiClient.is_deferred(err)
+  return err == DEFERRED
+end
+
 function ApiClient.body_snippet(body)
   if type(body) ~= 'string' then return '' end
   local s = body:gsub('<[^>]*>', ' '):gsub('%s+', ' ')
@@ -43,8 +51,23 @@ end
 -- after a short delay instead of surfacing as an error; the
 -- busy/loading popup stays up meanwhile. No user-facing error
 -- ever says "busy".
+-- Track the lease we requested, not the physical radio state.
+-- Never use a cache hit as a reason to wake the radio.
+function ApiClient.wifi_lease_active()
+  if ApiClient.offline or not wifi_started then return false end
+  local now = DateTime.now_sec()
+  return now > 0 and now >= wifi_started
+    and (now - wifi_started) * 1000 < C.WIFI_LEASE_MS
+end
+
 function ApiClient.keep_wifi(ms)
-  pcall(function() ctx.net:keep_wifi(ms) end)
+  local ok, result = pcall(function() return ctx.net:keep_wifi(ms) end)
+  if ok and result ~= false and ms == C.WIFI_LEASE_MS then
+    local now = DateTime.now_sec()
+    wifi_started = now > 0 and now or nil
+  else
+    wifi_started = nil
+  end
 end
 
 local function response_header(resp, name)
@@ -76,7 +99,7 @@ end
 -- Connectivity is inferred from actual transport results, not Wi-Fi's
 -- enabled flag. HTTP errors mean the origin was reachable.
 local function transport_failed(err, code)
-  if code and code >= 100 then return false end
+  if ApiClient.is_deferred(err) or (code and code >= 100) then return false end
   local t = tostring(err or ''):lower()
   return not t:find('busy', 1, true) and not t:find('occupied', 1, true)
     and not t:find('invalid_argument', 1, true) and not t:find('cancel', 1, true)
@@ -84,11 +107,17 @@ end
 
 local function mark_offline()
   ApiClient.offline = true
+  wifi_started = nil
 end
 
 local function request(opts, label, on_done)
+  -- Optional work may use an existing connection, but cannot wake it.
+  -- Complete the callback so feature loading flags are released.
+  if opts.background and not ApiClient.wifi_lease_active() then
+    on_done(nil, DEFERRED)
+    return
+  end
   if not prepare_request(opts) then return end
-  ApiClient.keep_wifi(5 * 60 * 1000)
   local headers = { ['Accept'] = 'application/json', ['User-Agent'] = Config.UA }
   if opts.auth and State.token then headers['Authorization'] = 'Bearer ' .. State.token end
   if opts.etag then headers['If-None-Match'] = opts.etag end
@@ -132,6 +161,11 @@ local function request(opts, label, on_done)
     fail(msg)
   end
   attempt = function()
+    if opts.background and not ApiClient.wifi_lease_active() then
+      fail(DEFERRED)
+      return
+    end
+    ApiClient.keep_wifi(C.WIFI_LEASE_MS)
     local requested_at = opts.cache and DateTime.now_sec()
     local ok, handle, herr = pcall(function()
       return ctx.net:request(ropts, function(c, resp)
@@ -190,6 +224,9 @@ local function request(opts, label, on_done)
           State.gc()
         end
         Input.refresh()
+        -- A real response can reopen the opportunity to drain queued
+        -- ETag refreshes. Do not retry on a timer while disconnected.
+        if schedule_refresh then schedule_refresh(300) end
       end)
     end)
     if ok and handle then job.handle = handle; return end
@@ -282,7 +319,6 @@ end
 -- The UI callback is invoked once. Background refreshes update only the
 -- persistent snapshot; visible lists never jump under the user's finger.
 local refresh_queue, refresh_timer, refresh_epoch = {}, false, 0
-local schedule_refresh
 
 local function drop_refreshes()
   refresh_queue = {}
@@ -297,7 +333,7 @@ local function enqueue(spec)
   end
   if #refresh_queue >= 6 then table.remove(refresh_queue, 1) end
   refresh_queue[#refresh_queue + 1] = spec
-  schedule_refresh(ApiClient.offline and 30000 or 300)
+  schedule_refresh(300)
 end
 
 -- Cache-only network operation, no view callback or feature state.
@@ -361,12 +397,14 @@ local function fetch_metadata(spec, cached, background, label, opts, done, uncon
 end
 
 schedule_refresh = function(delay)
-  if refresh_timer or #refresh_queue == 0 or not ctx.after then return end
+  if refresh_timer or #refresh_queue == 0 or not ctx.after
+      or not ApiClient.wifi_lease_active() then return end
   refresh_timer = true
   local epoch = refresh_epoch
   local ok = pcall(function() ctx:after(delay, function()
     if epoch ~= refresh_epoch then return end
     refresh_timer = false
+    if not ApiClient.wifi_lease_active() then return end
     if ApiClient.pending or Downloader.epub_job or State.UI.dl_pending then
       schedule_refresh(1000)
       return
@@ -389,7 +427,7 @@ schedule_refresh = function(delay)
         spec.retries = (spec.retries or 0) + 1
         if spec.retries <= 2 then enqueue(spec) end
       end
-      schedule_refresh(ApiClient.offline and 30000 or 300)
+      schedule_refresh(300)
     end)
   end) end)
   if not ok then refresh_timer = false end
@@ -398,10 +436,28 @@ end
 local function metadata_request(spec, label, on_done, opts)
   local scope = spec.scope
   local entry = scope and Cache.lookup(scope)
+  local force = opts and opts.force_network
   local function fetch(cached)
-    fetch_metadata(spec, cached, opts and opts.background, label, opts, on_done)
+    fetch_metadata(spec, cached, opts and opts.background, label, opts,
+      function(data, err, code)
+        -- Explicit refresh still retains a permitted snapshot if the
+        -- origin cannot be reached. Never hide an authentication error.
+        if not data and force and cached and ApiClient.offline
+            and transport_failed(err, code) and Cache.stale_allowed(cached)
+            and not ApiClient.auth_rejected then
+          local body = Cache.read(cached)
+          data = body and ApiClient.decode_reply(body)
+          if data then
+            ApiClient.cached_gen = State.UI.gen
+            enqueue(spec)
+            on_done(data)
+            return
+          end
+        end
+        on_done(data, err, code)
+      end)
   end
-  if entry and (Cache.fresh(entry) or Cache.stale_allowed(entry))
+  if not force and entry and (Cache.fresh(entry) or Cache.stale_allowed(entry))
       and not ApiClient.auth_rejected then
     if not prepare_request(opts or {}) then return end
     local job = { background = opts and opts.background,
@@ -566,7 +622,8 @@ function ApiClient.on_leave()
   drop_refreshes()
   ApiClient.cancel_pending(true)
   Cache.flush()
-  ApiClient.keep_wifi(1)
+  if ApiClient.wifi_lease_active() then ApiClient.keep_wifi(1) end
+  wifi_started = nil
 end
 
 return ApiClient
